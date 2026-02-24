@@ -1,0 +1,1368 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Glass Dice Roller • Multiplayer</title>
+  <meta name="color-scheme" content="dark light">
+  <style>
+    :root{
+      --bg1:#0b1220;
+      --bg2:#0b2a2a;
+      --card: rgba(255,255,255,.08);
+      --card2: rgba(255,255,255,.06);
+      --stroke: rgba(255,255,255,.16);
+      --text: rgba(255,255,255,.92);
+      --muted: rgba(255,255,255,.68);
+      --shadow: 0 20px 60px rgba(0,0,0,.45);
+      --blur: 16px;
+      --radius: 22px;
+      --accent:#B6B8FF;
+      --crit:#A7FFFA;
+      --fumble:#FFB3C7;
+    }
+
+    *{ box-sizing:border-box; }
+    html,body{ height:100%; }
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      color:var(--text);
+      background:
+        radial-gradient(1200px 700px at 20% 10%, rgba(182,184,255,.25), transparent 60%),
+        radial-gradient(900px 600px at 80% 35%, rgba(167,255,250,.18), transparent 55%),
+        radial-gradient(900px 700px at 50% 100%, rgba(155,232,176,.12), transparent 55%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:24px;
+      overflow:hidden; /* evita scroll do body */
+    }
+
+    .shell{
+      width:min(1100px, 100%);
+      display:grid;
+      grid-template-columns: 1.08fr .92fr;
+      gap:18px;
+      height: calc(100vh - 48px);
+      align-items: start;
+      min-height: 0;
+    }
+    @media (max-width: 980px){
+      body{ overflow:auto; } /* em mobile, ok ter scroll */
+      .shell{ grid-template-columns:1fr; height:auto; }
+    }
+
+    .card{
+      background: linear-gradient(180deg, var(--card), var(--card2));
+      border: 1px solid var(--stroke);
+      border-radius: var(--radius);
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(var(--blur));
+      -webkit-backdrop-filter: blur(var(--blur));
+      overflow:hidden;
+      position:relative;
+      min-height: 0;
+    }
+    .card::before{
+      content:"";
+      position:absolute;
+      inset:-2px;
+      background: radial-gradient(600px 180px at 30% 0%, rgba(255,255,255,.10), transparent 55%);
+      pointer-events:none;
+    }
+
+    header{
+      padding:18px 18px 10px 18px;
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .title{ display:flex; flex-direction:column; gap:4px; }
+    .title h1{ margin:0; font-size:16px; font-weight:900; letter-spacing:.2px; }
+    .title p{ margin:0; font-size:12px; color:var(--muted); line-height:1.35; }
+
+    .pill{
+      font-size:12px;
+      color:rgba(255,255,255,.85);
+      border:1px solid rgba(255,255,255,.18);
+      padding:8px 10px;
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      display:flex;
+      align-items:center;
+      gap:8px;
+      user-select:none;
+      white-space:nowrap;
+    }
+
+    .grid{ padding: 0 18px 18px 18px; display:grid; gap:14px; }
+
+    .section{
+      padding:14px;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: rgba(255,255,255,.05);
+      position:relative;
+    }
+
+    .row{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+    }
+
+    .label{ display:flex; flex-direction:column; gap:3px; min-width:140px; }
+    .label .k{ font-size:12px; color:rgba(255,255,255,.82); font-weight:800; letter-spacing:.2px; }
+    .label .d{ font-size:11px; color:var(--muted); }
+
+    .dice-bar{ display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; align-items:center; }
+    .die{
+      --h: 240;
+      appearance:none;
+      border:1px solid rgba(255,255,255,.18);
+      background: radial-gradient(120px 60px at 30% 20%, rgba(255,255,255,.16), transparent 55%),
+                  linear-gradient(180deg, hsla(var(--h), 90%, 70%, .18), rgba(255,255,255,.06));
+      color:rgba(255,255,255,.92);
+      padding:9px 12px;
+      border-radius: 999px;
+      cursor:pointer;
+      font-size:12px;
+      transition: transform .12s ease, filter .12s ease, border-color .12s ease;
+      user-select:none;
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .die:hover{ transform: translateY(-1px); filter: brightness(1.05); }
+
+    .controls{ display:grid; gap:12px; margin-top:12px; }
+
+    .slider-wrap{
+      display:grid;
+      grid-template-columns: 1fr auto auto;
+      gap:10px;
+      align-items:center;
+    }
+
+    input[type="range"]{ width:100%; accent-color: var(--accent); grid-column: 1 / -1; }
+
+    .value{
+      font-variant-numeric: tabular-nums;
+      font-size:12px;
+      padding:8px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.12);
+      color: rgba(255,255,255,.92);
+      min-width:86px;
+      text-align:center;
+      user-select:none;
+      white-space:nowrap;
+    }
+
+    .num{
+      width:120px;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.12);
+      color: rgba(255,255,255,.92);
+      font-size:12px;
+      outline:none;
+      font-variant-numeric: tabular-nums;
+    }
+    .num:focus{ border-color: rgba(182,184,255,.55); box-shadow: 0 0 0 3px rgba(182,184,255,.10); }
+
+    .buttons{ display:flex; gap:10px; align-items:center; justify-content:flex-end; flex-wrap:wrap; }
+    .btn{
+      border:none;
+      cursor:pointer;
+      border-radius: 16px;
+      padding: 11px 14px;
+      font-size:12px;
+      font-weight:900;
+      letter-spacing:.2px;
+      color: rgba(10,12,18,.95);
+      background: linear-gradient(180deg, rgba(182,184,255,.95), rgba(167,255,250,.92));
+      box-shadow: 0 12px 30px rgba(0,0,0,.30);
+      transition: transform .12s ease, filter .12s ease;
+    }
+    .btn:hover{ transform: translateY(-1px); filter: brightness(1.03); }
+    .btn:active{ transform: translateY(0px); filter: brightness(.98); }
+    .btn.secondary{
+      background: rgba(255,255,255,.08);
+      color: rgba(255,255,255,.90);
+      border:1px solid rgba(255,255,255,.16);
+      box-shadow:none;
+    }
+    .btn.danger{
+      background: rgba(255,255,255,.06);
+      color: rgba(255,255,255,.90);
+      border:1px solid rgba(255,179,199,.35);
+    }
+
+    /* Pool list */
+    .pool{ display:grid; gap:10px; margin-top:12px; }
+    .pool-item{
+      --h: 240;
+      display:grid;
+      grid-template-columns: 1fr;
+      gap:10px;
+      align-items:center;
+      padding:12px;
+      border-radius:18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: radial-gradient(260px 120px at 25% 0%, hsla(var(--h), 90%, 70%, .18), transparent 55%),
+                  rgba(255,255,255,.05);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+    }
+    .pool-top{ display:flex; align-items:center; justify-content:space-between; gap:10px; }
+    .tag{
+      display:inline-flex;
+      align-items:center;
+      gap:8px;
+      padding:7px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.10);
+      font-size:12px;
+      font-weight:950;
+      white-space:nowrap;
+    }
+    .dot{
+      width:10px; height:10px; border-radius:999px;
+      background: hsla(var(--h), 90%, 70%, .9);
+      box-shadow: 0 0 0 3px hsla(var(--h), 90%, 70%, .20);
+    }
+    .mini{
+      display:flex;
+      gap:10px;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+    }
+    .mini .num{ width:90px; }
+
+    .icon-btn{
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.10);
+      color: rgba(255,255,255,.88);
+      border-radius: 14px;
+      padding:10px 12px;
+      cursor:pointer;
+      transition: transform .12s ease, filter .12s ease;
+      font-weight:800;
+    }
+    .icon-btn:hover{ transform: translateY(-1px); filter: brightness(1.05); }
+
+    /* Right panel layout to avoid pushing page */
+    .result{
+      padding:18px;
+      display:flex;
+      flex-direction:column;
+      gap:14px;
+      height:100%;
+      min-height:0;
+      overflow:hidden;
+    }
+
+    .big{
+      border-radius: 20px;
+      border:1px solid rgba(255,255,255,.12);
+      background: rgba(255,255,255,.06);
+      padding:16px;
+      display:grid;
+      gap:12px;
+      position:relative;
+      overflow:hidden;
+      flex: 0 0 auto;
+    }
+
+    .sum{
+      display:flex;
+      align-items:baseline;
+      justify-content:space-between;
+      gap:12px;
+    }
+    .sum .left{ display:flex; flex-direction:column; gap:4px; }
+    .sum .formula{ font-size:12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+    .sum .total{ font-size:38px; line-height:1; font-weight:950; letter-spacing:-.6px; font-variant-numeric: tabular-nums; }
+
+    .badge{
+      font-size:11px;
+      font-weight:950;
+      letter-spacing:.25px;
+      padding:7px 10px;
+      border-radius: 999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.12);
+      color: rgba(255,255,255,.86);
+      user-select:none;
+      white-space:nowrap;
+    }
+    .badge.crit{ border-color: rgba(167,255,250,.55); background: rgba(167,255,250,.12); color: rgba(235,255,254,.95); }
+    .badge.fumble{ border-color: rgba(255,179,199,.55); background: rgba(255,179,199,.12); color: rgba(255,245,248,.95); }
+
+    .groups{
+      display:grid;
+      gap:12px;
+      max-height: min(320px, 34vh);
+      overflow:auto;
+      padding-right: 6px;
+    }
+    .groups::-webkit-scrollbar{ width: 8px; }
+    .groups::-webkit-scrollbar-thumb{
+      background: rgba(255,255,255,.14);
+      border-radius: 999px;
+      border: 2px solid rgba(0,0,0,.12);
+    }
+
+    .group{
+      --h: 240;
+      border-radius: 18px;
+      border:1px solid rgba(255,255,255,.10);
+      background: radial-gradient(300px 120px at 25% 0%, hsla(var(--h), 90%, 70%, .16), transparent 60%),
+                  rgba(255,255,255,.04);
+      padding:12px;
+    }
+    .group-head{
+      display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px;
+      font-size:12px; color: rgba(255,255,255,.86);
+      font-weight:950;
+    }
+    .group-head .sub{ color: var(--muted); font-weight:750; }
+
+    .tiles{ display:flex; flex-wrap:wrap; gap:10px; align-items:center; }
+
+    .tile{
+      --h: 240;
+      width:44px; height:44px;
+      border-radius: 14px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      font-variant-numeric: tabular-nums;
+      font-weight:950;
+      font-size:14px;
+      color: rgba(255,255,255,.95);
+      border:1px solid rgba(255,255,255,.16);
+      background:
+        radial-gradient(22px 18px at 30% 25%, rgba(255,255,255,.22), transparent 60%),
+        linear-gradient(180deg, hsla(var(--h), 92%, 72%, .18), rgba(255,255,255,.06));
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.18),
+        0 10px 26px rgba(0,0,0,.25);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      position:relative;
+      overflow:hidden;
+      user-select:none;
+    }
+    .tile::after{
+      content:"";
+      position:absolute;
+      inset:-8px;
+      background: linear-gradient(115deg, rgba(255,255,255,.14), transparent 45%, rgba(255,255,255,.06));
+      transform: translateX(-25%);
+      opacity:.8;
+      pointer-events:none;
+    }
+
+    .tile.crit{
+      border-color: rgba(167,255,250,.55);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.18),
+        0 0 0 4px rgba(167,255,250,.10),
+        0 14px 34px rgba(0,0,0,.30);
+    }
+    .tile.fumble{
+      border-color: rgba(255,179,199,.55);
+      box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.18),
+        0 0 0 4px rgba(255,179,199,.10),
+        0 14px 34px rgba(0,0,0,.30);
+    }
+
+    .tile.rolling{
+      animation: tumble .55s ease-in-out infinite;
+      filter: brightness(1.06);
+    }
+    @keyframes tumble{
+      0%   { transform: translateY(0) rotate(0deg) scale(1); }
+      25%  { transform: translateY(-3px) rotate(7deg) scale(1.02); }
+      50%  { transform: translateY(0) rotate(-6deg) scale(.99); }
+      75%  { transform: translateY(-2px) rotate(5deg) scale(1.01); }
+      100% { transform: translateY(0) rotate(0deg) scale(1); }
+    }
+
+    /* CRÍTICO overlay */
+    .crit-overlay{
+      position:absolute;
+      inset: 14px;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      pointer-events:none;
+      opacity:0;
+      transform: translateY(8px) scale(.98);
+      transition: opacity .18s ease, transform .18s ease;
+      z-index:5;
+    }
+    .crit-overlay.show{
+      opacity:1;
+      transform: translateY(0) scale(1);
+    }
+    .crit-bubble{
+      padding:14px 18px;
+      border-radius: 18px;
+      border:1px solid rgba(167,255,250,.40);
+      background: radial-gradient(260px 120px at 30% 0%, rgba(255,255,255,.16), transparent 60%),
+                  rgba(0,0,0,.14);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 18px 50px rgba(0,0,0,.35), 0 0 0 6px rgba(167,255,250,.08);
+      color: rgba(235,255,254,.98);
+      font-weight:1000;
+      letter-spacing:.6px;
+      font-size:22px;
+      text-transform: uppercase;
+    }
+
+    .hint{ font-size:12px; color: var(--muted); line-height:1.4; }
+
+    /* History is the scrollable area on desktop */
+    .historyWrap{
+      flex: 1 1 auto;
+      overflow:auto;
+      min-height:0;
+    }
+    .historyWrap::-webkit-scrollbar{ width: 8px; }
+    .historyWrap::-webkit-scrollbar-thumb{
+      background: rgba(255,255,255,.14);
+      border-radius: 999px;
+      border: 2px solid rgba(0,0,0,.12);
+    }
+
+    .hist-mini{
+      display:flex; align-items:center; justify-content:space-between; gap:10px;
+      margin-top:10px;
+    }
+    .hist-mini .maxpill{
+      font-weight:950;
+      padding:8px 10px;
+      border-radius:999px;
+      border:1px solid rgba(255,255,255,.16);
+      background: rgba(0,0,0,.12);
+      min-width:86px;
+      text-align:center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .foot{
+      padding: 0 18px 16px 18px;
+      color: rgba(255,255,255,.55);
+      font-size: 11px;
+      line-height: 1.35;
+    }
+
+    @keyframes pop {
+      0% { transform: scale(.985); opacity:.0; }
+      100% { transform: scale(1); opacity:1; }
+    }
+    .animate{ animation: pop .16s ease-out; }
+  </style>
+</head>
+
+<body>
+  <main class="shell" role="application" aria-label="Dice Roller Multiplayer">
+    <!-- Left: Controls -->
+    <section class="card">
+      <header>
+        <div class="title">
+          <h1>Dice Roller</h1>
+          <p>Glassmorphism • pool multi-dados • multiplayer (até 5)</p>
+        </div>
+        <div class="pill" id="pill">
+          <span id="pillText">—</span>
+          <span aria-hidden="true">•</span>
+          <span id="pillMod">+0</span>
+        </div>
+      </header>
+
+      <div class="grid">
+        <!-- Multiplayer -->
+        <div class="section">
+          <div class="row">
+            <div class="label">
+              <div class="k">Sala multiplayer</div>
+              <div class="d">opcional (solo funciona sem sala)</div>
+            </div>
+            <span class="badge" id="netBadge">Offline</span>
+          </div>
+
+          <div class="controls" style="margin-top:12px">
+            <div class="slider-wrap" style="grid-template-columns: 1fr 1fr;">
+              <input class="num" id="serverUrl" value="http://localhost:3000" aria-label="URL do servidor">
+              <input class="num" id="roomId" value="ABCD" aria-label="Código da sala" maxlength="8">
+              <input class="num" id="nickname" value="Player" aria-label="Nickname" maxlength="20" style="grid-column: 1 / -1; width:100%;">
+            </div>
+
+            <div class="buttons">
+              <button class="btn secondary" id="join" type="button">Entrar</button>
+              <button class="btn danger" id="leave" type="button" disabled>Sair</button>
+            </div>
+
+            <div class="hint" id="usersHint">Jogadores: —</div>
+          </div>
+        </div>
+
+        <!-- Add dice -->
+        <div class="section">
+          <div class="row">
+            <div class="label">
+              <div class="k">Adicionar dado</div>
+              <div class="d">toque para incluir no pool</div>
+            </div>
+            <div class="dice-bar" id="diceBar" role="group" aria-label="Adicionar tipos de dado"></div>
+          </div>
+
+          <div class="pool" id="pool" aria-label="Pool de dados"></div>
+
+          <div class="controls">
+            <div class="slider-wrap">
+              <div class="label" style="min-width:auto">
+                <div class="k">Modificador</div>
+                <div class="d">digite ou deslize</div>
+              </div>
+              <div class="value" id="modValue">+0</div>
+              <input class="num" id="modNum" type="number" inputmode="numeric" min="-200" max="200" step="1" value="0" aria-label="Modificador numérico">
+              <input id="mod" type="range" min="-50" max="50" step="1" value="0" aria-label="Modificador (slider)">
+            </div>
+
+            <div class="buttons">
+              <button class="btn secondary" id="clear" type="button">Limpar</button>
+              <button class="btn" id="roll" type="button">Rolar</button>
+            </div>
+
+            <div class="hint">
+              Crítico = valor máximo do dado • Fumble = 1 • “CRÍTICO!” aparece quando houver qualquer máximo.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="foot">
+        Atalhos: <b>Espaço</b>/<b>R</b> rola • <b>C</b> limpa.
+      </div>
+    </section>
+
+    <!-- Right: Result -->
+    <section class="card">
+      <div class="result">
+        <div class="big" id="resultCard">
+          <div class="crit-overlay" id="critOverlay" aria-hidden="true">
+            <div class="crit-bubble">CRÍTICO!</div>
+          </div>
+
+          <div class="sum">
+            <div class="left">
+              <div class="formula" id="formula">—</div>
+              <div class="total" id="total">—</div>
+            </div>
+            <div class="meta">
+              <span class="badge" id="badgeMain">Pronto</span>
+            </div>
+          </div>
+
+          <div class="groups" id="groups" aria-label="Resultados por tipo de dado"></div>
+        </div>
+
+        <div class="section historyWrap">
+          <div class="row">
+            <div class="label" style="min-width:auto">
+              <div class="k">Histórico</div>
+              <div class="d">últimas 10 rolagens (a anterior minimiza)</div>
+            </div>
+            <button class="btn secondary" id="clearHistory" type="button">Limpar</button>
+          </div>
+          <div id="history" style="margin-top:12px; display:grid; gap:10px;"></div>
+          <div class="hint" style="margin-top:10px">
+            Regra: a rolagem mais recente fica expandida; as anteriores mostram só o maior valor.
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Socket.IO client -->
+  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+
+  <script>
+    (() => {
+      const diceTypes = [2,4,6,8,10,12,20,100];
+
+      // Cores por dado (hue)
+      const hueBySides = {
+        2:  12,   // laranja
+        4:  36,   // âmbar
+        6:  140,  // verde
+        8:  180,  // ciano
+        10: 210,  // azul
+        12: 255,  // índigo
+        20: 290,  // roxo
+        100: 330  // rosa
+      };
+
+      const state = {
+        pool: [{ sides: 20, qty: 1 }],
+        mod: 0,
+        history: [],
+        joined: false,
+        roomId: '',
+        nickname: '',
+        socket: null,
+        users: []
+      };
+
+      // Elements
+      const diceBar = document.getElementById('diceBar');
+      const poolEl = document.getElementById('pool');
+
+      const modRange = document.getElementById('mod');
+      const modNum = document.getElementById('modNum');
+      const modValue = document.getElementById('modValue');
+
+      const pillText = document.getElementById('pillText');
+      const pillMod = document.getElementById('pillMod');
+
+      const rollBtn = document.getElementById('roll');
+      const clearBtn = document.getElementById('clear');
+      const clearHistoryBtn = document.getElementById('clearHistory');
+
+      const formulaEl = document.getElementById('formula');
+      const totalEl = document.getElementById('total');
+      const badgeMain = document.getElementById('badgeMain');
+      const resultCard = document.getElementById('resultCard');
+      const groupsEl = document.getElementById('groups');
+      const historyEl = document.getElementById('history');
+      const critOverlay = document.getElementById('critOverlay');
+
+      // Multiplayer UI
+      const serverUrlEl = document.getElementById('serverUrl');
+      const roomIdEl = document.getElementById('roomId');
+      const nicknameEl = document.getElementById('nickname');
+      const joinBtn = document.getElementById('join');
+      const leaveBtn = document.getElementById('leave');
+      const netBadge = document.getElementById('netBadge');
+      const usersHint = document.getElementById('usersHint');
+
+      // Helpers
+      const sign = (n) => (n >= 0 ? `+${n}` : `${n}`);
+      const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+      const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+      const sum = (arr) => arr.reduce((a,b)=>a+b,0);
+
+      function animateCard(){
+        resultCard.classList.remove('animate');
+        void resultCard.offsetWidth;
+        resultCard.classList.add('animate');
+      }
+
+      function updatePill(){
+        const parts = state.pool
+          .filter(x => x.qty > 0)
+          .map(x => `${x.qty}d${x.sides}`);
+        pillText.textContent = parts.length ? parts.join(" + ") : "—";
+        pillMod.textContent = sign(state.mod);
+      }
+
+      function setReady(){
+        badgeMain.className = 'badge';
+        badgeMain.textContent = state.joined ? 'Online' : 'Pronto';
+      }
+
+      function showCritOverlay(show){
+        critOverlay.classList.toggle('show', !!show);
+        if (show){
+          clearTimeout(showCritOverlay._t);
+          showCritOverlay._t = setTimeout(() => critOverlay.classList.remove('show'), 1100);
+        }
+      }
+
+      // --- Dice buttons & pool ---
+      function renderDiceButtons(){
+        diceBar.innerHTML = '';
+        diceTypes.forEach(s => {
+          const b = document.createElement('button');
+          b.className = 'die';
+          b.type = 'button';
+          b.textContent = `d${s}`;
+          b.style.setProperty('--h', hueBySides[s] ?? 240);
+          b.title = `Adicionar d${s}`;
+          b.addEventListener('click', () => addOrBumpDie(s));
+          diceBar.appendChild(b);
+        });
+      }
+
+      function addOrBumpDie(sides){
+        const found = state.pool.find(x => x.sides === sides);
+        if (found){
+          found.qty = clamp(found.qty + 1, 1, 20);
+        } else {
+          state.pool.push({ sides, qty: 1 });
+        }
+        renderPool();
+        updatePill();
+        setReady();
+      }
+
+      function removeDie(sides){
+        state.pool = state.pool.filter(x => x.sides !== sides);
+        renderPool();
+        updatePill();
+        setReady();
+      }
+
+      function setDieQty(sides, qty){
+        const item = state.pool.find(x => x.sides === sides);
+        if (!item) return;
+        item.qty = clamp(qty, 0, 20);
+        if (item.qty === 0){
+          removeDie(sides);
+          return;
+        }
+        renderPool();
+        updatePill();
+      }
+
+      function createQtyControls(item){
+        const wrap = document.createElement('div');
+        wrap.className = 'mini';
+
+        const left = document.createElement('div');
+        left.className = 'hint';
+        left.textContent = `Qtd d${item.sides}`;
+
+        const qtyVal = document.createElement('span');
+        qtyVal.className = 'value';
+        qtyVal.textContent = String(item.qty);
+
+        const qtyNum = document.createElement('input');
+        qtyNum.className = 'num';
+        qtyNum.type = 'number';
+        qtyNum.inputMode = 'numeric';
+        qtyNum.min = '1';
+        qtyNum.max = '20';
+        qtyNum.step = '1';
+        qtyNum.value = String(item.qty);
+        qtyNum.setAttribute('aria-label', `Quantidade de d${item.sides} (numérico)`);
+
+        const qtyRange = document.createElement('input');
+        qtyRange.type = 'range';
+        qtyRange.min = '1';
+        qtyRange.max = '20';
+        qtyRange.step = '1';
+        qtyRange.value = String(item.qty);
+        qtyRange.setAttribute('aria-label', `Quantidade de d${item.sides} (slider)`);
+
+        const syncQty = (n) => {
+          const q = clamp(parseInt(n,10) || 1, 1, 20);
+          qtyNum.value = String(q);
+          qtyRange.value = String(q);
+          qtyVal.textContent = String(q);
+          setDieQty(item.sides, q);
+        };
+
+        qtyRange.addEventListener('input', () => syncQty(qtyRange.value));
+        qtyNum.addEventListener('input', () => syncQty(qtyNum.value));
+
+        const right = document.createElement('div');
+        right.style.display = 'grid';
+        right.style.gap = '8px';
+        right.style.justifyItems = 'end';
+        right.appendChild(qtyVal);
+
+        const controls = document.createElement('div');
+        controls.style.display = 'flex';
+        controls.style.gap = '10px';
+        controls.style.alignItems = 'center';
+        controls.style.flexWrap = 'wrap';
+        controls.appendChild(qtyNum);
+
+        const del = document.createElement('button');
+        del.className = 'icon-btn';
+        del.type = 'button';
+        del.textContent = 'Remover';
+        del.addEventListener('click', () => removeDie(item.sides));
+        controls.appendChild(del);
+
+        const bottom = document.createElement('div');
+        bottom.style.display = 'grid';
+        bottom.style.gap = '8px';
+        bottom.appendChild(qtyRange);
+
+        wrap.appendChild(left);
+        wrap.appendChild(right);
+        wrap.appendChild(controls);
+        wrap.appendChild(bottom);
+        wrap.style.alignItems = 'center';
+        wrap.style.justifyContent = 'space-between';
+        wrap.style.width = '100%';
+
+        return wrap;
+      }
+
+      function renderPool(){
+        poolEl.innerHTML = '';
+        if (state.pool.length === 0){
+          const empty = document.createElement('div');
+          empty.className = 'hint';
+          empty.textContent = 'Nenhum dado no pool. Toque em um tipo acima para adicionar.';
+          poolEl.appendChild(empty);
+          return;
+        }
+
+        state.pool.sort((a,b)=> a.sides - b.sides);
+
+        state.pool.forEach(item => {
+          const hue = hueBySides[item.sides] ?? 240;
+
+          const row = document.createElement('div');
+          row.className = 'pool-item';
+          row.style.setProperty('--h', hue);
+
+          const top = document.createElement('div');
+          top.className = 'pool-top';
+
+          const tag = document.createElement('span');
+          tag.className = 'tag';
+          tag.innerHTML = `<span class="dot" aria-hidden="true"></span> d${item.sides}`;
+
+          const sub = document.createElement('span');
+          sub.className = 'hint';
+          sub.textContent = `máx ${item.sides} • mín 1`;
+
+          const left = document.createElement('div');
+          left.style.display = 'flex';
+          left.style.alignItems = 'center';
+          left.style.gap = '10px';
+          left.appendChild(tag);
+          left.appendChild(sub);
+
+          top.appendChild(left);
+          row.appendChild(top);
+
+          row.appendChild(createQtyControls(item));
+
+          poolEl.appendChild(row);
+        });
+      }
+
+      // --- Modifier sync ---
+      function syncMod(n){
+        let m = parseInt(n,10);
+        if (Number.isNaN(m)) m = 0;
+        m = clamp(m, -200, 200);
+        state.mod = m;
+
+        const sliderMin = parseInt(modRange.min,10);
+        const sliderMax = parseInt(modRange.max,10);
+        modRange.value = String(clamp(m, sliderMin, sliderMax));
+        modNum.value = String(m);
+        modValue.textContent = sign(m);
+
+        updatePill();
+        setReady();
+      }
+      modRange.addEventListener('input', () => syncMod(modRange.value));
+      modNum.addEventListener('input', () => syncMod(modNum.value));
+
+      // --- Result rendering helpers ---
+      function makeGroupSkeleton(sides, qty){
+        const hue = hueBySides[sides] ?? 240;
+
+        const group = document.createElement('div');
+        group.className = 'group';
+        group.style.setProperty('--h', hue);
+
+        const head = document.createElement('div');
+        head.className = 'group-head';
+        head.innerHTML = `<span>d${sides} <span class="sub">(${qty} dado${qty>1?'s':''})</span></span><span class="sub" data-sum>—</span>`;
+
+        const tiles = document.createElement('div');
+        tiles.className = 'tiles';
+
+        for (let i=0;i<qty;i++){
+          const t = document.createElement('div');
+          t.className = 'tile rolling';
+          t.style.setProperty('--h', hue);
+          t.textContent = '—';
+          tiles.appendChild(t);
+        }
+
+        group.appendChild(head);
+        group.appendChild(tiles);
+        return group;
+      }
+
+      async function animateRolling(pool, duration=550, interval=60){
+        groupsEl.innerHTML = '';
+        const groupNodes = pool.map(x => {
+          const g = makeGroupSkeleton(x.sides, x.qty);
+          groupsEl.appendChild(g);
+          return g;
+        });
+
+        const allTiles = groupNodes.flatMap(g => Array.from(g.querySelectorAll('.tile')));
+        const start = performance.now();
+
+        await new Promise(resolve => {
+          const timer = setInterval(() => {
+            const now = performance.now();
+            const t = now - start;
+
+            let idx = 0;
+            for (let gi=0; gi<pool.length; gi++){
+              const sides = pool[gi].sides;
+              const qty = pool[gi].qty;
+              for (let di=0; di<qty; di++){
+                allTiles[idx].textContent = String(randInt(1, sides));
+                idx++;
+              }
+            }
+
+            if (t >= duration){
+              clearInterval(timer);
+              resolve();
+            }
+          }, interval);
+        });
+
+        return { groupNodes, allTiles };
+      }
+
+      function computeFormula(pool, mod){
+        const base = pool.map(x => `${x.qty}d${x.sides}`).join(' + ');
+        return (mod === 0 ? base : `${base} ${sign(mod)}`).trim();
+      }
+
+      function maxRollFromResult(result){
+        return Math.max(...result.flatMap(r => r.rolls));
+      }
+
+      function applyFinalToUI(payload, meta){
+        const { result, mod, totalSum, total } = payload;
+        const f = computeFormula(payload.pool, mod);
+
+        const anyCrit = result.some(r => r.rolls.some(x => x === r.sides));
+        const anyFum  = result.some(r => r.rolls.some(x => x === 1));
+
+        formulaEl.textContent = `${meta.author} • ${f} → ${totalSum} ${mod===0?'':sign(mod)}`;
+        totalEl.textContent = String(total);
+
+        if (anyCrit && anyFum){
+          badgeMain.className = 'badge';
+          badgeMain.textContent = 'Misto';
+          showCritOverlay(true);
+        } else if (anyCrit){
+          badgeMain.className = 'badge crit';
+          badgeMain.textContent = 'Crítico';
+          showCritOverlay(true);
+        } else if (anyFum){
+          badgeMain.className = 'badge fumble';
+          badgeMain.textContent = 'Fumble';
+          showCritOverlay(false);
+        } else {
+          badgeMain.className = 'badge';
+          badgeMain.textContent = 'Normal';
+          showCritOverlay(false);
+        }
+
+        if (!meta.animateAlreadyDone){
+          groupsEl.innerHTML = '';
+          payload.pool.forEach(x => groupsEl.appendChild(makeGroupSkeleton(x.sides, x.qty)));
+          meta.groupNodes = payload.pool.map((_,i)=>groupsEl.children[i]);
+          meta.allTiles = Array.from(groupsEl.querySelectorAll('.tile'));
+        }
+
+        let tileIndex = 0;
+        result.forEach((r, i) => {
+          const sumEl = meta.groupNodes[i].querySelector('[data-sum]');
+          sumEl.textContent = `soma ${r.sum}`;
+
+          const hue = hueBySides[r.sides] ?? 240;
+          for (let di=0; di<r.qty; di++){
+            const tile = meta.allTiles[tileIndex++];
+            tile.classList.remove('rolling');
+            tile.style.setProperty('--h', hue);
+            tile.textContent = String(r.rolls[di]);
+            tile.classList.toggle('crit', r.rolls[di] === r.sides);
+            tile.classList.toggle('fumble', r.rolls[di] === 1);
+          }
+        });
+
+        animateCard();
+      }
+
+      function pushHistory(payload){
+        state.history.unshift(payload);
+        state.history = state.history.slice(0, 10);
+        renderHistory();
+      }
+
+      function renderHistory(){
+        historyEl.innerHTML = '';
+        if (state.history.length === 0){
+          const empty = document.createElement('div');
+          empty.className = 'hint';
+          empty.textContent = 'Sem rolagens ainda.';
+          historyEl.appendChild(empty);
+          return;
+        }
+
+        state.history.forEach((h, index) => {
+          const wrap = document.createElement('div');
+          wrap.className = 'section';
+          wrap.style.padding = '12px';
+
+          const dt = new Date(h.ts);
+
+          const anyCrit = h.result.some(r => r.rolls.some(x => x === r.sides));
+          const anyFum  = h.result.some(r => r.rolls.some(x => x === 1));
+
+          const top = document.createElement('div');
+          top.className = 'row';
+
+          const left = document.createElement('div');
+          left.className = 'label';
+          left.style.minWidth = 'auto';
+
+          const k = document.createElement('div');
+          k.className = 'k';
+          const f = computeFormula(h.pool, h.mod);
+          k.textContent = `${h.nickname} • ${f}`;
+
+          const d = document.createElement('div');
+          d.className = 'd';
+          d.textContent = dt.toLocaleString(undefined, {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+
+          left.appendChild(k);
+          left.appendChild(d);
+
+          const right = document.createElement('div');
+          right.style.display = 'flex';
+          right.style.gap = '10px';
+          right.style.alignItems = 'center';
+
+          const badge = document.createElement('span');
+          badge.className = 'badge';
+          if (anyCrit && anyFum){
+            badge.textContent = 'Misto';
+          } else if (anyCrit){
+            badge.classList.add('crit');
+            badge.textContent = 'Crítico';
+          } else if (anyFum){
+            badge.classList.add('fumble');
+            badge.textContent = 'Fumble';
+          } else {
+            badge.textContent = 'Normal';
+          }
+
+          const total = document.createElement('span');
+          total.className = 'value';
+          total.textContent = `Total ${h.total}`;
+
+          right.appendChild(badge);
+          right.appendChild(total);
+
+          top.appendChild(left);
+          top.appendChild(right);
+          wrap.appendChild(top);
+
+          if (index !== 0){
+            const maxRoll = maxRollFromResult(h.result);
+
+            const mini = document.createElement('div');
+            mini.className = 'hist-mini';
+
+            const hint = document.createElement('div');
+            hint.className = 'hint';
+            hint.textContent = 'Rolagem anterior (minimizada)';
+
+            const maxpill = document.createElement('div');
+            maxpill.className = 'maxpill';
+            maxpill.textContent = `Max ${maxRoll}`;
+
+            mini.appendChild(hint);
+            mini.appendChild(maxpill);
+            wrap.appendChild(mini);
+
+            historyEl.appendChild(wrap);
+            return;
+          }
+
+          const groups = document.createElement('div');
+          groups.style.display = 'grid';
+          groups.style.gap = '10px';
+          groups.style.marginTop = '10px';
+
+          h.result.forEach(r => {
+            const hue = hueBySides[r.sides] ?? 240;
+
+            const g = document.createElement('div');
+            g.className = 'group';
+            g.style.setProperty('--h', hue);
+
+            const head = document.createElement('div');
+            head.className = 'group-head';
+            head.innerHTML = `<span>d${r.sides} <span class="sub">(${r.qty})</span></span><span class="sub">soma ${r.sum}</span>`;
+
+            const tiles = document.createElement('div');
+            tiles.className = 'tiles';
+
+            r.rolls.forEach(x => {
+              const t = document.createElement('div');
+              t.className = 'tile';
+              t.style.setProperty('--h', hue);
+              t.textContent = String(x);
+              if (x === r.sides) t.classList.add('crit');
+              if (x === 1) t.classList.add('fumble');
+              tiles.appendChild(t);
+            });
+
+            g.appendChild(head);
+            g.appendChild(tiles);
+            groups.appendChild(g);
+          });
+
+          wrap.appendChild(groups);
+          historyEl.appendChild(wrap);
+        });
+      }
+
+      function clearResult(){
+        formulaEl.textContent = '—';
+        totalEl.textContent = '—';
+        groupsEl.innerHTML = '';
+        showCritOverlay(false);
+        setReady();
+        animateCard();
+      }
+
+      function clearAll(){
+        clearResult();
+      }
+
+      // --- Local roll (solo) ---
+      async function rollSolo(){
+        const pool = state.pool.filter(x => x.qty > 0);
+        if (!pool.length){
+          badgeMain.className = 'badge fumble';
+          badgeMain.textContent = 'Sem dados';
+          return;
+        }
+
+        const f = computeFormula(pool, state.mod);
+        formulaEl.textContent = `Você • ${f} → rolando…`;
+        totalEl.textContent = '…';
+        badgeMain.className = 'badge';
+        badgeMain.textContent = 'Rolando…';
+        showCritOverlay(false);
+        animateCard();
+
+        const anim = await animateRolling(pool, 650, 60);
+
+        const result = pool.map(x => {
+          const rolls = Array.from({length:x.qty}, ()=>randInt(1, x.sides));
+          return { ...x, rolls, sum: sum(rolls) };
+        });
+
+        const totalSum = result.reduce((a,r)=>a+r.sum,0);
+        const total = totalSum + state.mod;
+
+        const payload = {
+          ts: Date.now(),
+          roomId: state.roomId || '',
+          nickname: state.nickname || 'Você',
+          mod: state.mod,
+          pool: pool.map(x => ({...x})),
+          result,
+          totalSum,
+          total
+        };
+
+        applyFinalToUI(payload, { author: payload.nickname, animateAlreadyDone:true, groupNodes: anim.groupNodes, allTiles: anim.allTiles });
+        pushHistory(payload);
+      }
+
+      // --- Multiplayer: connect/join/leave ---
+      function setNet(status, text){
+        if (status === 'online'){
+          netBadge.className = 'badge crit';
+          netBadge.textContent = text || 'Online';
+        } else if (status === 'joining'){
+          netBadge.className = 'badge';
+          netBadge.textContent = text || 'Conectando…';
+        } else {
+          netBadge.className = 'badge';
+          netBadge.textContent = text || 'Offline';
+        }
+      }
+
+      function updateUsers(){
+        usersHint.textContent = `Jogadores (${state.users.length}/5): ${state.users.length ? state.users.join(', ') : '—'}`;
+      }
+
+      function disconnectSocket(){
+        try { state.socket?.disconnect(); } catch {}
+        state.socket = null;
+        state.joined = false;
+        state.users = [];
+        updateUsers();
+        setNet('offline', 'Offline');
+        leaveBtn.disabled = true;
+        joinBtn.disabled = false;
+        setReady();
+      }
+
+      function connectAndJoin(){
+        const url = String(serverUrlEl.value || '').trim();
+        const roomId = String(roomIdEl.value || '').trim().toUpperCase().slice(0, 8);
+        const nickname = String(nicknameEl.value || '').trim().slice(0, 20);
+
+        if (!url || !roomId || !nickname){
+          setNet('offline', 'Preencha URL/sala/nick');
+          return;
+        }
+
+        disconnectSocket();
+
+        setNet('joining', 'Conectando…');
+
+        const socket = io(url, { transports: ['websocket', 'polling'] });
+        state.socket = socket;
+
+        socket.on('connect', () => {
+          setNet('joining', 'Entrando…');
+          socket.emit('join_room', { roomId, nickname }, (ack) => {
+            if (!ack?.ok){
+              setNet('offline', ack?.error || 'Falha ao entrar');
+              disconnectSocket();
+              return;
+            }
+            state.joined = true;
+            state.roomId = roomId;
+            state.nickname = nickname;
+            setNet('online', `Sala ${roomId}`);
+            joinBtn.disabled = true;
+            leaveBtn.disabled = false;
+            setReady();
+          });
+        });
+
+        socket.on('connect_error', () => {
+          setNet('offline', 'Servidor inacessível');
+          disconnectSocket();
+        });
+
+        socket.on('room_users', (data) => {
+          state.users = Array.isArray(data?.users) ? data.users.slice(0,5) : [];
+          updateUsers();
+        });
+
+        socket.on('roll_broadcast', async (payload) => {
+          const author = payload?.nickname || 'Player';
+          const pool = payload?.pool || [];
+          const f = computeFormula(pool, payload?.mod || 0);
+
+          formulaEl.textContent = `${author} • ${f} → rolando…`;
+          totalEl.textContent = '…';
+          badgeMain.className = 'badge';
+          badgeMain.textContent = 'Rolando…';
+          showCritOverlay(false);
+          animateCard();
+
+          const anim = await animateRolling(pool, 420, 65);
+
+          applyFinalToUI(payload, { author, animateAlreadyDone:true, groupNodes: anim.groupNodes, allTiles: anim.allTiles });
+          pushHistory(payload);
+        });
+
+        socket.on('disconnect', () => {
+          setNet('offline', 'Desconectado');
+          state.joined = false;
+          joinBtn.disabled = false;
+          leaveBtn.disabled = true;
+          state.users = [];
+          updateUsers();
+          setReady();
+        });
+      }
+
+      async function rollMultiplayer(){
+        const pool = state.pool.filter(x => x.qty > 0);
+        if (!pool.length){
+          badgeMain.className = 'badge fumble';
+          badgeMain.textContent = 'Sem dados';
+          return;
+        }
+        if (!state.socket || !state.joined){
+          return rollSolo();
+        }
+
+        state.socket.emit('roll_request', {
+          roomId: state.roomId,
+          pool: pool.map(x => ({ sides: x.sides, qty: x.qty })),
+          mod: state.mod
+        }, (ack) => {
+          if (!ack?.ok){
+            badgeMain.className = 'badge fumble';
+            badgeMain.textContent = ack?.error || 'Erro ao rolar';
+          }
+        });
+      }
+
+      // UI events
+      joinBtn.addEventListener('click', connectAndJoin);
+      leaveBtn.addEventListener('click', disconnectSocket);
+
+      // Buttons
+      rollBtn.addEventListener('click', rollMultiplayer);
+      clearBtn.addEventListener('click', clearAll);
+      clearHistoryBtn.addEventListener('click', () => { state.history = []; renderHistory(); });
+
+      // Keyboard shortcuts
+      window.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        if (tag === 'input' || tag === 'textarea' || e.metaKey || e.ctrlKey || e.altKey) return;
+
+        if (e.code === 'Space' || e.key.toLowerCase() === 'r'){
+          e.preventDefault();
+          rollMultiplayer();
+        }
+        if (e.key.toLowerCase() === 'c'){
+          e.preventDefault();
+          clearAll();
+        }
+      });
+
+      // Init
+      function init(){
+        renderDiceButtons();
+        renderPool();
+        syncMod(0);
+        updatePill();
+        renderHistory();
+        clearResult();
+        setNet('offline', 'Offline');
+        updateUsers();
+      }
+      init();
+    })();
+  </script>
+</body>
+</html>
